@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Better Bandcamp Metadata",
+  "version": "1.0.0",
+  "description": "Adds track count, price, release date, and media availability to Bandcamp release lists.",
+  "permissions": [],
+  "host_permissions": [
+    "https://*/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "styles.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

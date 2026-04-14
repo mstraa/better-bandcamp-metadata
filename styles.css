@@ -1,0 +1,78 @@
+.better-bandcamp-list-view {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+}
+
+.better-bandcamp-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px;
+  gap: 16px;
+  align-items: start;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.better-bandcamp-row:last-child {
+  border-bottom: none;
+}
+
+.better-bandcamp-main {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  color: inherit;
+  text-decoration: none;
+}
+
+.better-bandcamp-cover {
+  display: block;
+  width: 86px;
+  height: 86px;
+  object-fit: cover;
+}
+
+.better-bandcamp-copy {
+  min-width: 0;
+}
+
+.better-bandcamp-title {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #111;
+}
+
+.better-bandcamp-artist {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(0, 0, 0, 0.72);
+}
+
+.better-bandcamp-metadata {
+  font-size: 11px;
+  line-height: 1.45;
+  color: rgba(0, 0, 0, 0.72);
+  text-align: left;
+}
+
+.better-bandcamp-metadata-row {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  column-gap: 6px;
+  align-items: start;
+}
+
+.better-bandcamp-metadata-label {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: rgba(0, 0, 0, 0.52);
+}
+
+.better-bandcamp-metadata-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
