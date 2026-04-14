@@ -150,14 +150,16 @@
   }
 
   function parseReleaseMetadata(html, releaseUrl) {
+    const owned = extractOwnedFromHtml(html);
+
     const schemaMetadata = extractSchemaReleaseDataFromHtml(html);
     if (schemaMetadata) {
-      return schemaMetadata;
+      return withOwnedMetadata(schemaMetadata, owned);
     }
 
     const tralbumMetadata = extractDataTralbumFromHtml(html);
     if (tralbumMetadata) {
-      return tralbumMetadata;
+      return withOwnedMetadata(tralbumMetadata, owned);
     }
 
     if (typeof DOMParser !== "undefined") {
@@ -165,12 +167,12 @@
       const doc = parser.parseFromString(html, "text/html");
       const schemaFromDocument = extractSchemaReleaseData(doc);
       if (schemaFromDocument) {
-        return schemaFromDocument;
+        return withOwnedMetadata(schemaFromDocument, extractOwnedFromDocument(doc));
       }
 
       const tralbumFromDocument = extractDataTralbum(doc);
       if (tralbumFromDocument) {
-        return tralbumFromDocument;
+        return withOwnedMetadata(tralbumFromDocument, extractOwnedFromDocument(doc));
       }
     }
 
@@ -401,8 +403,24 @@
       trackCount: trackCount || 1,
       priceLabel: formatPrice(priceInfo),
       mediaLabel: (media && media.length ? media : ["Digital"]).join(", "),
+      ownedLabel: "No",
       releaseLabel: formatDate(releaseDate)
     };
+  }
+
+  function withOwnedMetadata(metadata, owned) {
+    return {
+      ...metadata,
+      ownedLabel: owned ? "Yes" : "No"
+    };
+  }
+
+  function extractOwnedFromHtml(html) {
+    return /\bclass=(["'])[\s\S]*?\byou-own-this\b[\s\S]*?\1/i.test(html);
+  }
+
+  function extractOwnedFromDocument(doc) {
+    return Boolean(doc.querySelector(".you-own-this"));
   }
 
   function formatPrice(priceInfo) {
@@ -485,6 +503,7 @@
       buildRow("Tracks", String(metadata.trackCount)),
       buildRow("Price", metadata.priceLabel),
       buildRow("Media", metadata.mediaLabel),
+      buildRow("Owned", metadata.ownedLabel),
       buildRow("Released", metadata.releaseLabel)
     ].join("");
 
@@ -498,13 +517,28 @@
     const parent = grid.parentNode;
     let listView = parent.querySelector(`.${LIST_VIEW_CLASS}`);
     if (listView) {
+      applyListViewTheme(listView, grid);
       return listView;
     }
 
     listView = document.createElement("section");
     listView.className = LIST_VIEW_CLASS;
     parent.insertBefore(listView, grid);
+    applyListViewTheme(listView, grid);
     return listView;
+  }
+
+  function applyListViewTheme(listView, grid) {
+    const background = getEffectiveBackgroundColor(grid.parentElement || grid);
+    const foreground = getEffectiveTextColor(grid.parentElement || grid, background);
+    const muted = mixColors(foreground, background, 0.72);
+    const subtle = mixColors(foreground, background, 0.52);
+    const border = mixColors(foreground, background, 0.18);
+
+    listView.style.setProperty("--better-bandcamp-text-color", toCssColor(foreground));
+    listView.style.setProperty("--better-bandcamp-muted-color", toCssColor(muted));
+    listView.style.setProperty("--better-bandcamp-subtle-color", toCssColor(subtle));
+    listView.style.setProperty("--better-bandcamp-border-color", toCssColor(border));
   }
 
   function getRowId(item) {
@@ -536,6 +570,98 @@
 
   function normalizeWhitespace(value) {
     return String(value || "").replace(/\s+/g, " ").trim();
+  }
+
+  function getEffectiveBackgroundColor(startNode) {
+    let node = startNode;
+    while (node && node !== document.documentElement) {
+      const color = parseCssColor(window.getComputedStyle(node).backgroundColor);
+      if (color && color.alpha > 0) {
+        return flattenAlpha(color, { red: 255, green: 255, blue: 255, alpha: 1 });
+      }
+      node = node.parentElement;
+    }
+
+    const bodyColor = parseCssColor(window.getComputedStyle(document.body).backgroundColor);
+    if (bodyColor && bodyColor.alpha > 0) {
+      return flattenAlpha(bodyColor, { red: 255, green: 255, blue: 255, alpha: 1 });
+    }
+
+    return { red: 255, green: 255, blue: 255, alpha: 1 };
+  }
+
+  function getEffectiveTextColor(startNode, background) {
+    let node = startNode;
+    while (node && node !== document.documentElement) {
+      const color = parseCssColor(window.getComputedStyle(node).color);
+      if (color && color.alpha > 0) {
+        return flattenAlpha(color, background);
+      }
+      node = node.parentElement;
+    }
+
+    return isDarkColor(background)
+      ? { red: 255, green: 255, blue: 255, alpha: 1 }
+      : { red: 17, green: 17, blue: 17, alpha: 1 };
+  }
+
+  function parseCssColor(value) {
+    if (!value) {
+      return null;
+    }
+
+    const match = String(value).match(/rgba?\(([^)]+)\)/i);
+    if (!match) {
+      return null;
+    }
+
+    const parts = match[1].split(",").map((part) => Number.parseFloat(part.trim()));
+    if (parts.length < 3 || parts.slice(0, 3).some((part) => Number.isNaN(part))) {
+      return null;
+    }
+
+    return {
+      red: clampColor(parts[0]),
+      green: clampColor(parts[1]),
+      blue: clampColor(parts[2]),
+      alpha: Number.isFinite(parts[3]) ? Math.min(Math.max(parts[3], 0), 1) : 1
+    };
+  }
+
+  function clampColor(value) {
+    return Math.min(255, Math.max(0, Math.round(value)));
+  }
+
+  function flattenAlpha(foreground, background) {
+    const alpha = foreground.alpha;
+    if (alpha >= 1) {
+      return { red: foreground.red, green: foreground.green, blue: foreground.blue, alpha: 1 };
+    }
+
+    return {
+      red: clampColor((foreground.red * alpha) + (background.red * (1 - alpha))),
+      green: clampColor((foreground.green * alpha) + (background.green * (1 - alpha))),
+      blue: clampColor((foreground.blue * alpha) + (background.blue * (1 - alpha))),
+      alpha: 1
+    };
+  }
+
+  function mixColors(foreground, background, weight) {
+    return {
+      red: clampColor((foreground.red * weight) + (background.red * (1 - weight))),
+      green: clampColor((foreground.green * weight) + (background.green * (1 - weight))),
+      blue: clampColor((foreground.blue * weight) + (background.blue * (1 - weight))),
+      alpha: 1
+    };
+  }
+
+  function isDarkColor(color) {
+    const luminance = ((0.2126 * color.red) + (0.7152 * color.green) + (0.0722 * color.blue)) / 255;
+    return luminance < 0.45;
+  }
+
+  function toCssColor(color) {
+    return `rgb(${color.red}, ${color.green}, ${color.blue})`;
   }
 
   function buildRow(label, value) {

@@ -39,4 +39,4 @@ The extension targets Bandcamp release list pages, including:
 
 ## Version
 
-Current release: `1.0.0`
+Current release: `1.0.1`
